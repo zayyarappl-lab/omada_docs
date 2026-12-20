@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>{{ r.title }}</title>
+<style>
+@page { size: A4 landscape; margin: 12mm 12mm 14mm 12mm;
+  @bottom-left { content: "{{ r.title }} · {{ r.generated_at|dt }}"; font-size: 8pt; color: #64748b; }
+  @bottom-right { content: "Page " counter(page) " / " counter(pages); font-size: 8pt; color: #64748b; } }
+@page cover { @bottom-left { content: none; } @bottom-right { content: none; } }
+* { box-sizing: border-box; }
+body { font-family: "DejaVu Sans", "Segoe UI", Arial, sans-serif; color: #0f172a; font-size: 10pt; line-height: 1.45; margin: 0; background: #fff; }
+body.screen { max-width: 1280px; margin: 0 auto; padding: 28px; }
+h1 { font-size: 18pt; color: #0f3d4c; border-bottom: 3px solid #0f766e; padding-bottom: 6px; page-break-before: always; margin: 0 0 10px; }
+h2 { font-size: 13pt; color: #115e59; margin: 18px 0 6px; page-break-after: avoid; }
+h3 { font-size: 11pt; margin: 12px 0 4px; page-break-after: avoid; }
+p.lead { font-size: 10.5pt; color: #334155; margin: 0 0 12px; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0 14px; font-size: 9pt; }
+th { background: #0f766e; color: #fff; text-align: left; padding: 6px 8px; font-weight: 600; }
+td { border-bottom: 1px solid #e2e8f0; padding: 5px 8px; vertical-align: top; }
+tr:nth-child(even) td { background: #f8fafc; }
+thead { display: table-header-group; }
+tr { page-break-inside: avoid; }
+.cover { page: cover; min-height: 170mm; }
+.cover h1 { page-break-before: avoid; border: none; font-size: 28pt; color: #0f3d4c; }
+.kicker { color: #0f766e; font-size: 11pt; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; }
+.facts { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 16px 0; }
+.fact { border: 1px solid #d1fae5; background: #f0fdfa; border-radius: 8px; padding: 10px 12px; }
+.fact .label { color: #64748b; font-size: 8pt; text-transform: uppercase; letter-spacing: .04em; }
+.fact .value { font-size: 13pt; font-weight: 700; color: #0f172a; }
+.toc { page-break-before: always; }
+.toc ul { list-style: none; padding: 0; font-size: 11pt; }
+.toc li { margin: 5px 0; }
+.toc a { color: #0f172a; text-decoration: none; }
+.toc a::after { content: leader('.') target-counter(attr(href), page); }
+.muted { color: #64748b; }
+.badge { display: inline-block; padding: 1px 7px; border-radius: 8px; font-size: 8pt; font-weight: 600; color: #fff; }
+.b-allow, .b-allowed, .b-online, .b-up, .b-connected { background: #16a34a; }
+.b-deny, .b-blocked, .b-offline, .b-down, .b-disconnected { background: #dc2626; }
+.b-restricted, .b-medium, .b-stale { background: #f59e0b; }
+.b-unknown, .b-low, .b-disabled { background: #6b7280; }
+.b-high { background: #2563eb; }
+.diagram { text-align: center; margin: 8px 0 14px; page-break-inside: avoid; }
+.diagram svg { max-width: 100%; height: auto; }
+.note { background: #fef3c7; border-left: 4px solid #f59e0b; padding: 8px 10px; margin: 8px 0; font-size: 9pt; }
+.manual { background: #fdf8ed; border-left: 4px solid #a16207; padding: 6px 8px; margin: 4px 0; font-size: 9pt; }
+.doc-body { border: 1px solid #e2e8f0; padding: 8px 12px; border-radius: 6px; }
+.doc-body img { max-width: 100%; }
+code, .mono, .ip { font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 9pt; }
+.ip { font-weight: 700; }
+.src { font-size: 8pt; color: #64748b; }
+</style>
+</head>
+<body class="{{ 'screen' if screen else '' }}">
+
+<section class="cover">
+  <div class="kicker">Site network report</div>
+  <h1>{{ r.title }}</h1>
+  <p class="lead">This report lists the controller, gateway, switches, access points and other devices with their IP addresses, then explains how the site is connected and configured.</p>
+  <div class="facts">
+    <div class="fact"><div class="label">Controller IP</div><div class="value ip">{{ r.controller_ip or 'not reported' }}</div></div>
+    <div class="fact"><div class="label">Controller</div><div class="value">{{ r.controller.name or 'Omada' }}</div></div>
+    <div class="fact"><div class="label">Switches / APs</div><div class="value">{{ r.summary.switches }} / {{ r.summary.access_points }}</div></div>
+    <div class="fact"><div class="label">Clients</div><div class="value">{{ r.summary.clients }}</div></div>
+  </div>
+  <table>
+    <tr><th>Item</th><th>Value</th></tr>
+    <tr><td>Site</td><td>{% if r.managed_site %}{{ r.managed_site.name }}{% if r.managed_site.location %} · {{ r.managed_site.location }}{% endif %}{% else %}{{ r.site.name if r.site else '–' }}{% endif %}</td></tr>
+    <tr><td>Controller IP address</td><td class="ip">{{ r.controller_ip or 'not reported' }}</td></tr>
+    <tr><td>Controller model / version</td><td>{{ r.controller.model or r.controller.controller_type or '–' }} · {{ r.controller.version or 'unknown' }}</td></tr>
+    <tr><td>Controller MAC</td><td class="mono">{{ r.controller.mac or '–' }}</td></tr>
+    <tr><td>How this app reaches the controller</td><td>{{ r.controller.host or (r.managed_site.host if r.managed_site else '–') }}</td></tr>
+    <tr><td>Last synchronisation</td><td>{% if r.last_sync %}{{ r.last_sync.finished_at|dt }} ({{ r.last_sync.status }}){% else %}never{% endif %}</td></tr>
+    <tr><td>Report created</td><td>{{ r.generated_at|dt }}</td></tr>
+    <tr><td>Client details</td><td>{{ 'Partly hidden' if r.anonymized else 'Full names, MAC and IP addresses' }}</td></tr>
+  </table>
+  <p class="muted">Generated from read-only controller data. Passwords, Wi-Fi keys and API credentials are not included.</p>
+</section>
+
+<section class="toc">
+  <h2>Contents</h2>
+  <ul>
+    <li><a href="#version">Controller and report details</a></li>
+    {% for c in r.chapters %}<li><a href="#ch-{{ c }}">{{ loop.index }}. {{ r.chapter_titles[c] }}</a></li>{% endfor %}
+  </ul>
+</section>
+
+<h1 id="version">Controller and report details</h1>
+<p class="lead">Use the controller IP to open the Omada controller on the local network. The connection host is only the address this documentation app uses to collect data.</p>
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td>Controller name</td><td>{{ r.controller.name or '–' }}</td></tr>
+  <tr><td>Controller IP address</td><td class="ip">{{ r.controller_ip or 'not reported' }}</td></tr>
+  <tr><td>Controller MAC</td><td class="mono">{{ r.controller.mac or '–' }}</td></tr>
+  <tr><td>Model</td><td>{{ r.controller.model or '–' }}</td></tr>
+  <tr><td>Software version</td><td>{{ r.controller.version or 'unknown' }}</td></tr>
+  <tr><td>Serial number</td><td>{{ r.controller.serial or '–' }}</td></tr>
+  <tr><td>Connection host</td><td>{{ r.controller.host or '–' }}</td></tr>
+  <tr><td>Data collected</td><td>{% if r.snapshot %}{{ r.snapshot.created_at|dt }}{% else %}–{% endif %}</td></tr>
+  <tr><td>Included chapters</td><td>{{ r.chapters|map('chapter', r)|join(', ') }}</td></tr>
+</table>
+
+{% for c in r.chapters %}
+{% set num = loop.index %}
+
+{% if c == 'review' %}
+<h1 id="ch-review">{{ num }}. Site and controller</h1>
+<p class="lead">Deployment record for this site, including the controller address used on the local network.</p>
+{% if r.managed_site %}
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td>Site name</td><td>{{ r.managed_site.name }}</td></tr>
+  <tr><td>Location</td><td>{{ r.managed_site.location or '–' }}</td></tr>
+  <tr><td>Contact</td><td>{{ r.managed_site.contact or '–' }}</td></tr>
+  <tr><td>Status</td><td>{{ r.managed_site.status|replace('_',' ') }}</td></tr>
+  <tr><td>Review</td><td>{{ r.managed_site.review_status|replace('_',' ') }}</td></tr>
+  <tr><td>Controller IP</td><td class="ip">{{ r.controller_ip or 'not reported' }}</td></tr>
+  <tr><td>Connection</td><td>{{ r.managed_site.connection_mode }}{% if r.managed_site.host %} · {{ r.managed_site.host }}{% endif %}</td></tr>
+  <tr><td>Last synchronisation</td><td>{{ r.managed_site.last_sync_at|dt if r.managed_site.last_sync_at else 'never' }}</td></tr>
+</table>
+{% if r.managed_site.review_notes %}<div class="manual"><b>Review notes:</b> {{ r.managed_site.review_notes }}</div>{% endif %}
+{% if r.site_manual.description %}<div class="manual"><b>Site description:</b> {{ r.site_manual.description }}</div>{% endif %}
+{% if r.checklist %}
+<h2>Review checklist</h2>
+<table><thead><tr><th>Item</th><th>Done</th><th>Note</th></tr></thead>
+{% for item in r.checklist %}<tr><td>{{ item.key|replace('_',' ') }}</td><td>{{ 'yes' if item.done else 'no' }}</td><td>{{ item.note or '' }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% else %}<p class="muted">No deployment record is attached to this export.</p>{% endif %}
+
+{% elif c == 'devices' %}
+<h1 id="ch-devices">{{ num }}. Device address list</h1>
+<p class="lead">Every managed device on this site, with its IP address. Other devices are extra equipment the controller sees on a switch port, such as cameras, recorders or computers.</p>
+<table><thead><tr><th>Role</th><th>Name</th><th>IP address</th><th>MAC</th><th>Model</th><th>Status</th><th>Connected to</th><th>Location</th></tr></thead>
+{% for d in r.inventory %}<tr>
+  <td>{{ d.role }}</td>
+  <td><b>{{ d.name }}</b></td>
+  <td class="ip">{{ d.ip or 'not reported' }}</td>
+  <td class="mono">{{ d.mac or '' }}</td>
+  <td>{{ d.model or '' }}</td>
+  <td><span class="badge b-{{ d.status or 'unknown' }}">{{ d.status or 'unknown' }}</span></td>
+  <td>{{ d.connected_to or '–' }}</td>
+  <td>{{ d.location or '' }}</td>
+</tr>{% endfor %}
+</table>
+{% for title, kind in [('Controller', 'controller'), ('Gateway', 'gateway'), ('Switches', 'switch'), ('Access points', 'ap'), ('Other devices', 'other')] %}
+{% set rows = r.inventory|selectattr('type','equalto',kind)|list %}
+{% if rows %}
+<h2>{{ title }}</h2>
+<table><thead><tr><th>Name</th><th>IP address</th><th>MAC</th><th>Model</th><th>Status</th><th>Connected to</th></tr></thead>
+{% for d in rows %}<tr><td><b>{{ d.name }}</b></td><td class="ip">{{ d.ip or 'not reported' }}</td><td class="mono">{{ d.mac or '' }}</td><td>{{ d.model or '' }}</td><td>{{ d.status or '' }}</td><td>{{ d.connected_to or '–' }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% endfor %}
+{% for d in r.devices if d.manual.description or d.manual.notes or d.manual.responsible %}
+<h3>{{ d.manual.display_name or d.name }}</h3>
+<div class="manual">{% if d.manual.description %}<b>Description:</b> {{ d.manual.description }}<br>{% endif %}{% if d.manual.responsible %}<b>Responsible:</b> {{ d.manual.responsible }}<br>{% endif %}{% if d.manual.notes %}<b>Notes:</b> {{ d.manual.notes }}{% endif %}</div>
+{% endfor %}
+
+{% elif c == 'overview' %}
+<h1 id="ch-overview">{{ num }}. How devices are connected</h1>
+<p class="lead">The diagram follows the topology reported by the Omada controller. Each box shows the device name and IP address when the controller knows it.</p>
+<div class="diagram">{{ diagrams.topology|safe }}</div>
+{% for n in r.topology.notes %}<div class="note">{{ n }}</div>{% endfor %}
+{% if r.connections %}
+<h2>Connection list</h2>
+<table><thead><tr><th>From</th><th>From IP</th><th>To</th><th>To IP</th><th>Link</th><th>Detail</th></tr></thead>
+{% for link in r.connections %}<tr><td>{{ link.source }}</td><td class="ip">{{ link.source_ip or '' }}</td><td>{{ link.target }}</td><td class="ip">{{ link.target_ip or '' }}</td><td>{{ link.evidence }}</td><td>{{ link.label or '' }}</td></tr>{% endfor %}
+</table>
+{% endif %}
+{% if r.topology.unresolved %}
+<h2>Devices with no reported uplink</h2>
+<table><thead><tr><th>Device</th><th>Reason</th></tr></thead>
+{% for u in r.topology.unresolved %}<tr><td>{{ u.name }}</td><td>{{ u.reason }}</td></tr>{% endfor %}</table>
+{% endif %}
+<h2>Networks on this site</h2>
+<div class="diagram">{{ diagrams.segmentation|safe }}</div>
+<h2>Internet / WAN</h2>
+{% if r.wans %}
+<table><thead><tr><th>WAN</th><th>Type</th><th>Status</th><th>IP address</th><th>Gateway</th><th>ISP</th></tr></thead>
+{% for w in r.wans %}<tr><td>{{ w.name }}</td><td>{{ w.type or 'unknown' }}</td>
+<td><span class="badge b-{{ w.status or 'unknown' }}">{{ w.status or 'unknown' }}</span></td><td class="ip">{{ w.ipv4.address if w.ipv4 else '' }}</td><td>{{ w.ipv4.gateway if w.ipv4 else '' }}</td><td>{{ w.isp or '' }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="muted">No WAN information available.</p>{% endif %}
+
+{% elif c == 'vlans' %}
+<h1 id="ch-vlans">{{ num }}. Networks and VLANs</h1>
+<p class="lead">Each VLAN is a separate network. The gateway address is the router IP that devices on that network use.</p>
+<table><thead><tr><th>VLAN</th><th>Name</th><th>Network</th><th>Gateway IP</th><th>DHCP range</th><th>DNS</th><th>Wi-Fi</th><th>Clients</th></tr></thead>
+{% for n in r.networks %}{% set seg = (r.topology.segmentation|selectattr('id','equalto',n.key)|first) %}
+<tr><td><b>{{ n.vlan_id if n.vlan_id is not none else '–' }}</b></td><td>{{ n.manual.display_name or n.name }}</td><td>{{ n.subnet or '–' }}</td><td class="ip">{{ n.gateway or '–' }}</td>
+<td>{% if n.dhcp and n.dhcp.enabled %}{{ n.dhcp.range_start }} – {{ n.dhcp.range_end }}{% else %}disabled{% endif %}</td>
+<td>{% if n.dhcp %}{{ n.dhcp.dns_mode or '' }} {{ (n.dhcp.dns_servers or [])|join(', ') }}{% endif %}</td>
+<td>{{ (seg.ssids if seg else [])|join(', ') }}</td><td>{{ seg.client_count if seg else '' }}</td></tr>{% endfor %}
+</table>
+{% for n in r.networks %}
+<h2>VLAN {{ n.vlan_id }} – {{ n.manual.display_name or n.name }}</h2>
+{% if n.manual.description %}<div class="manual"><b>Description:</b> {{ n.manual.description }}</div>{% endif %}
+<table>
+  <tr><th>Property</th><th>Value</th><th>Property</th><th>Value</th></tr>
+  <tr><td>Gateway IP</td><td class="ip">{{ n.gateway or '–' }}</td><td>Subnet</td><td>{{ n.subnet or '–' }}</td></tr>
+  <tr><td>DHCP</td><td>{% if n.dhcp and n.dhcp.enabled %}{{ n.dhcp.range_start }} – {{ n.dhcp.range_end }}{% else %}disabled{% endif %}</td><td>Reservations</td><td>{{ (n.dhcp.reservations|length) if n.dhcp and n.dhcp.reservations else 0 }}</td></tr>
+</table>
+{% if n.dhcp and n.dhcp.reservations %}<table><thead><tr><th>Reserved IP</th><th>MAC</th><th>Name</th></tr></thead>
+{% for res in n.dhcp.reservations %}<tr><td class="ip">{{ res.ip }}</td><td class="mono">{{ res.mac }}</td><td>{{ res.name or '' }}</td></tr>{% endfor %}</table>{% endif %}
+{% endfor %}
+
+{% elif c == 'wlans' %}
+<h1 id="ch-wlans">{{ num }}. Wi-Fi networks</h1>
+<p class="lead">Passwords and pre-shared keys are never collected or exported.</p>
+<table><thead><tr><th>Wi-Fi name</th><th>Enabled</th><th>VLAN / network</th><th>Bands</th><th>Security</th><th>Guest</th><th>Broadcast</th><th>Clients</th></tr></thead>
+{% for w in r.wlans %}<tr><td><b>{{ w.ssid }}</b></td><td>{{ 'yes' if w.enabled else 'no' }}</td>
+<td>{% if w.vlan_enabled %}{{ w.vlan_id }}{% if w.network_name %} · {{ w.network_name }}{% endif %}{% else %}default{% endif %}</td>
+<td>{{ (w.bands or [])|join(', ') }}</td><td>{{ w.security or '' }} {{ w.security_version or '' }}</td>
+<td>{{ 'yes' if w.guest else 'no' }}</td><td>{{ 'yes' if w.broadcast else 'hidden' }}</td><td>{{ w.client_count if w.client_count is not none else '' }}</td></tr>{% endfor %}
+</table>
+
+{% elif c == 'ports' %}
+<h1 id="ch-ports">{{ num }}. Switch ports</h1>
+<p class="lead">Each switch is listed with its IP address. The port table shows what is connected to every port.</p>
+{% for s in r.switches %}
+<h2>{{ s.manual.display_name or s.name }} · <span class="ip">{{ s.ip or 'IP not reported' }}</span> <span class="muted">({{ s.model }})</span></h2>
+<div class="diagram">{{ diagrams.ports[s.mac]|safe }}</div>
+<table><thead><tr><th>Port</th><th>Link</th><th>Speed</th><th>PoE</th><th>Native VLAN</th><th>Connected device</th><th>Description</th></tr></thead>
+{% for p in r.ports_by_switch[s.mac] %}<tr><td><b>{{ p.port }}</b>{% if p.link_role == 'uplink' %} <span class="badge b-high">uplink</span>{% endif %}</td>
+<td><span class="badge b-{{ p.link_status or 'unknown' }}">{{ p.link_status or 'unknown' }}</span></td><td>{{ p.speed or '' }}</td>
+<td>{% if p.poe and p.poe.active %}{{ p.poe.power_w }} W{% elif p.poe and p.poe.supported %}off{% else %}–{% endif %}</td>
+<td>{{ p.native_network or '' }}{% if p.native_vlan_id is not none %} ({{ p.native_vlan_id }}){% endif %}</td>
+<td>{% for cn in p.connected or [] %}{{ cn.name or cn.mac }}{% if cn.mac %} <span class="mono">{{ cn.mac }}</span>{% endif %}{% if not loop.last %}<br>{% endif %}{% endfor %}</td>
+<td>{{ p.manual.display_name or '' }}{% if p.manual.description %} – {{ p.manual.description }}{% endif %}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="muted">No switches found.</p>{% endfor %}
+
+{% elif c == 'nat' %}
+<h1 id="ch-nat">{{ num }}. Internet, NAT and VPN</h1>
+<p class="lead">These settings control how this site reaches the internet and other networks.</p>
+<h2>Internet / WAN</h2>
+{% if r.wans %}<table><thead><tr><th>WAN</th><th>Type</th><th>Status</th><th>IP address</th><th>Gateway</th></tr></thead>
+{% for w in r.wans %}<tr><td>{{ w.name }}</td><td>{{ w.type or '' }}</td><td>{{ w.status or '' }}</td><td class="ip">{{ w.ipv4.address if w.ipv4 else '' }}</td><td>{{ w.ipv4.gateway if w.ipv4 else '' }}</td></tr>{% endfor %}
+</table>{% else %}<p class="muted">No WAN information available.</p>{% endif %}
+<h2>NAT rules</h2>
+{% if r.nat_rules %}<table><thead><tr><th>Name</th><th>Type</th><th>Enabled</th><th>External</th><th>Internal IP</th><th>Internal port</th></tr></thead>
+{% for n in r.nat_rules %}<tr><td>{{ n.manual.display_name or n.name }}</td><td>{{ (n.nat_type or '')|replace('_',' ') }}</td><td>{{ 'yes' if n.enabled else 'no' }}</td>
+<td>{{ n.external_ip or '' }} {{ n.external_port or '' }}</td><td class="ip">{{ n.internal_ip or '' }}</td><td>{{ n.internal_port or '' }}</td></tr>{% endfor %}
+</table>{% else %}<p class="muted">No NAT rules configured.</p>{% endif %}
+<h2>Static routes</h2>
+{% if r.routes %}<table><thead><tr><th>Name</th><th>Enabled</th><th>Destinations</th><th>Next hop</th></tr></thead>
+{% for rt in r.routes %}<tr><td>{{ rt.name }}</td><td>{{ 'yes' if rt.enabled else 'no' }}</td><td>{{ (rt.destinations or [])|join(', ') }}</td><td>{{ rt.next_hop or rt.interface or '–' }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">No static routes configured.</p>{% endif %}
+<h2>VPN</h2>
+{% if r.vpns %}<table><thead><tr><th>Name</th><th>Type</th><th>Enabled</th><th>Remote</th></tr></thead>
+{% for v in r.vpns %}<tr><td>{{ v.name }}</td><td>{{ v.type or '' }}</td><td>{{ 'yes' if v.enabled else 'no' }}</td><td>{{ v.remote_ip or v.remote_site or '' }}</td></tr>{% endfor %}</table>
+{% else %}<p class="muted">No VPN tunnels configured.</p>{% endif %}
+
+{% elif c == 'acl' %}
+<h1 id="ch-acl">{{ num }}. Firewall rules</h1>
+<p class="lead">Rules are checked in order. The explanation says what each rule does in plain language.</p>
+{% for t in ['gateway','switch','eap'] %}{% set rules = r.acl_rules|selectattr('acl_type','equalto',t)|list %}{% if rules %}
+<h2>{{ {'gateway':'Gateway rules','switch':'Switch rules','eap':'Wi-Fi rules'}[t] }}</h2>
+<table><thead><tr><th>#</th><th>Name</th><th>On</th><th>From</th><th>To</th><th>Action</th><th>What it does</th></tr></thead>
+{% for rule in rules %}<tr><td>{{ rule.index }}</td><td><b>{{ rule.manual.display_name or rule.name }}</b></td><td>{{ 'yes' if rule.enabled else 'no' }}</td>
+<td>{{ rule.source|side }}</td><td>{{ rule.destination|side }}</td>
+<td><span class="badge b-{{ rule.action }}">{{ rule.action }}</span></td>
+<td>{{ rule.analysis.explanation }}</td></tr>{% endfor %}
+</table>{% endif %}{% endfor %}
+{% if not r.acl_rules %}<p class="muted">No firewall rules configured.</p>{% endif %}
+
+{% elif c == 'matrix' %}
+<h1 id="ch-matrix">{{ num }}. Who can talk to whom</h1>
+<p class="lead">This table shows whether one network is allowed to reach another. Pairs that use the default allow rule are left out of the table and still appear in the diagram.</p>
+<div class="diagram">{{ diagrams.matrix|safe }}</div>
+<table><thead><tr><th>From network</th><th>To network</th><th>Result</th><th>Why</th></tr></thead>
+{% set segs = r.matrix.segments %}
+{% for cell in r.matrix.cells if cell.basis != 'default' or cell.status != 'allowed' %}
+<tr><td>{{ (segs|selectattr('id','equalto',cell.source)|first).name }}</td><td>{{ (segs|selectattr('id','equalto',cell.destination)|first).name }}</td>
+<td><span class="badge b-{{ cell.status }}">{{ cell.status }}</span></td><td>{{ cell.rules|map('rulename', r)|join(', ') }}{% if cell.notes %}<br><span class="muted">{{ cell.notes|join(' ') }}</span>{% endif %}</td></tr>{% endfor %}
+</table>
+
+{% elif c == 'clients' %}
+<h1 id="ch-clients">{{ num }}. Connected clients</h1>
+<p class="lead">Phones, computers and other clients currently known to the controller.{% if r.anonymized %} Names, MAC and IP addresses are partly hidden.{% endif %}</p>
+<table><thead><tr><th>Name</th><th>IP address</th><th>MAC</th><th>Network</th><th>Connection</th><th>Connected to</th></tr></thead>
+{% for cl in r.clients %}<tr><td>{{ cl.manual.display_name or cl.name }}</td><td class="ip">{{ cl.ip or '' }}</td><td class="mono">{{ cl.mac }}</td><td>{{ cl.network_name or '' }}</td><td>{{ cl.connection_type or '' }}{% if cl.ssid %} · {{ cl.ssid }}{% endif %}</td>
+<td>{{ cl.connected_device_name or '' }}{% if cl.port %} · port {{ cl.port }}{% endif %}</td></tr>{% endfor %}</table>
+
+{% elif c == 'manual' %}
+<h1 id="ch-manual">{{ num }}. DHCP reservations and notes</h1>
+<p class="lead">A DHCP reservation keeps the same IP address for a device every time it joins the network.</p>
+<h2>DHCP reservations</h2>
+{% if r.dhcp_reservations %}
+<table><thead><tr><th>Network</th><th>VLAN</th><th>Reserved IP</th><th>MAC</th><th>Name</th><th>Status</th></tr></thead>
+{% for res in r.dhcp_reservations %}<tr><td>{{ res.network or '' }}</td><td>{{ res.vlan_id if res.vlan_id is not none else '' }}</td><td class="ip">{{ res.ip or '' }}</td><td class="mono">{{ res.mac or '' }}</td><td>{{ res.name or '' }}</td><td>{{ 'enabled' if res.enabled is not false else 'disabled' }}</td></tr>{% endfor %}
+</table>
+{% else %}<p class="muted">No DHCP reservations collected.</p>{% endif %}
+{% for d in r.documents %}
+<h2>{{ d.title }}</h2>
+<p class="muted">{{ d.category|replace('_',' ') }} · {{ d.updated_at|dt }}</p>
+<div class="doc-body">{{ d.body|markdown|safe }}</div>
+{% else %}<p class="muted">No extra notes have been written for this site.</p>{% endfor %}
+
+{% elif c == 'quality' %}
+<h1 id="ch-quality">{{ num }}. Items to check</h1>
+<p class="lead">These checks highlight missing information. They do not change the controller.</p>
+{% if r.quality %}
+<table><thead><tr><th>Check</th><th>Count</th></tr></thead>
+{% for key, count in r.quality.summary.items() %}<tr><td>{{ key|replace('_',' ') }}</td><td>{{ count }}</td></tr>{% endfor %}
+</table>
+{% for key, items in r.quality.sections.items() if items %}
+<h2>{{ key|replace('_',' ') }}</h2>
+<table><thead><tr><th>Object</th><th>Detail</th></tr></thead>
+{% for item in items %}<tr><td>{{ item.name or item.object_key }}</td><td>{{ item.detail }}</td></tr>{% endfor %}
+</table>
+{% endfor %}
+{% else %}<p class="muted">No quality report available.</p>{% endif %}
+
+{% elif c == 'changes' %}
+<h1 id="ch-changes">{{ num }}. Recent changes</h1>
+<p class="lead">Changes recorded in the last {{ r.change_days }} days.</p>
+{% if r.changes %}<table><thead><tr><th>Date</th><th>Object</th><th>Change</th><th>Field</th><th>After</th></tr></thead>
+{% for ch in r.changes %}<tr><td>{{ ch.ts|dt }}</td><td>{{ ch.object_name }}</td><td>{{ ch.change_type }}</td><td>{{ ch.field or '' }}</td><td>{{ (ch.after or '')|truncate(80) }}</td></tr>{% endfor %}
+</table>{% else %}<p class="muted">No changes recorded in this period.</p>{% endif %}
+{% endif %}
+{% endfor %}
+</body>
+</html>

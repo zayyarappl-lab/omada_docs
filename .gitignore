@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+**/.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Built SPA copied into the backend image
+backend/static/
+
+# Runtime data (database, secrets, logs, attachments, exports)
+data/
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite3
+*.cfg
+secret.key
+.env
+.env.*
+!.env.example
+*.log
+
+# Editors / OS
+.DS_Store
+.idea/
+.vscode/
